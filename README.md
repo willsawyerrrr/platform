@@ -34,10 +34,9 @@ Called from apps as `willsawyerrrr/platform/.github/workflows/<name>@main`.
 `tests/` holds [bats](https://github.com/bats-core/bats-core) tests for the scripts and the templates they render. Network tools are stubbed, so they run offline.
 
 ```sh
-brew install bats-core node openssl jq
-git clone https://github.com/bats-core/bats-support ~/.local/lib/bats/bats-support
-git clone https://github.com/bats-core/bats-assert ~/.local/lib/bats/bats-assert
-BATS_LIB_PATH=~/.local/lib/bats bats tests/
+brew install node openssl jq
+npm install -g bats@1.13.0 bats-support@0.3.0 bats-assert@2.2.4
+BATS_LIB_PATH="$(npm root -g)" bats tests/
 ```
 
 CI runs them in the `test` job, which `CI Status` requires.
