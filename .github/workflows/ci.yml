@@ -25,13 +25,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - uses: bats-core/bats-action@4.1.0
-        with:
-          detik-install: false
-          file-install: false
+      - name: Install bats
+        run: |
+          npm install -g bats@1.13.0 bats-support@0.3.0 bats-assert@2.2.4
+          echo "BATS_LIB_PATH=$(npm root -g)" >> "$GITHUB_ENV"
       - run: bats tests/
-        env:
-          BATS_LIB_PATH: /usr/lib
 
   ci-status:
     name: CI Status
