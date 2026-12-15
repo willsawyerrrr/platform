@@ -1,0 +1,55 @@
+# Telemetry
+
+Every project exports OpenTelemetry logs and traces to Grafana Cloud over OTLP/HTTP. Servers send them to the Grafana Cloud OTLP gateway directly; native clients send them to the telemetry relay, so no app binary holds a Grafana token. Metrics are not exported.
+
+## Resource attributes
+
+| Attribute | Value |
+| --- | --- |
+| `service.namespace` | The repo name, e.g. `nest`, `personal-shopper` |
+| `service.name` | The component, e.g. `web`, `mcp-server`, `edge-functions`, `server`, `ios`, `macos`, `ios-widget` |
+| `deployment.environment` | `production`, `preview` or `development`; from `VERCEL_ENV` on Vercel, the build configuration in Swift (`DEBUG` → `development`) |
+| `service.version` | The git SHA where available (`VERCEL_GIT_COMMIT_SHA`, a build arg); `CFBundleShortVersionString (CFBundleVersion)` in apps |
+
+Log records carry the current trace and span IDs and a mapped severity. Never log secrets, tokens, cookies, auth headers or personal data.
+
+## Servers
+
+Configured by the standard OTLP variables; with `OTEL_EXPORTER_OTLP_ENDPOINT` unset (local development, CI, previews until provisioned), exporters are silent no-ops.
+
+| Variable | Value |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `https://otlp-gateway-prod-<region>.grafana.net/otlp`; the SDK appends `/v1/logs` and `/v1/traces` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Basic <base64 of instanceId:token>`, the token being a Grafana Cloud Access Policy token scoped `logs:write`, `traces:write`, `metrics:write` |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
+
+They live in the Shared 1Password Environment for local development ([1Password Environments](1password-environments.md)) and, for deployments, wherever the project keeps its runtime secrets:
+
+| Host | Where |
+| --- | --- |
+| Vercel | Project environment variables (Production, and Preview to export previews) |
+| Fly.io | `fly secrets set` |
+| Supabase Edge Functions | `supabase secrets set` |
+| Droplet | The service's `.env` |
+
+Export with batch processors:
+
+- Serverless: flush after the response is sent, with `after()` in Next.js, `waitUntil` from `@vercel/functions` in plain Vercel functions and `EdgeRuntime.waitUntil` in Supabase Edge Functions.
+- Long-lived processes: flush on `SIGTERM`.
+
+Node projects pin the same Node major as everything else (Node 26).
+
+## Native clients
+
+iOS, macOS, Windows and browser clients send OTLP/HTTP (protobuf or JSON) to the relay, without auth headers:
+
+- `https://telemetry.willsawyerrrr.dev/v1/logs`
+- `https://telemetry.willsawyerrrr.dev/v1/traces`
+
+The relay holds the Grafana token, accepts only allow-listed `service.namespace` values (one per repo), caps body size and rate-limits. Adding a client to a new repo means allow-listing its namespace in `telemetry-relay`.
+
+Swift apps copy [`templates/swift`](../templates/swift/README.md), which reads the relay URL from the `TelemetryEndpoint` Info.plist key (an empty string disables export) and buffers app extensions' records for the host app to upload.
+
+## Viewing
+
+Grafana Cloud → Explore: logs in Loki, traces in Tempo. Resource attributes become labels, e.g. `{service_namespace="nest", service_name="ios", deployment_environment="production"}`. A log line's trace ID links to its trace.

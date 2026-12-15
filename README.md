@@ -8,6 +8,7 @@ Engineering platform shared by all willsawyerrrr.dev projects.
 - [Generate app logos](docs/generate-logo.md): create a logo with Recraft.
 - [1Password Environments](docs/1password-environments.md): load CI and local secrets from 1Password.
 - [Xcode build cache](docs/xcode-cache.md): reuse Swift packages and build products across Xcode jobs.
+- [Telemetry](docs/telemetry.md): export logs and traces to Grafana Cloud.
 
 ## Reusable workflows
 
@@ -29,6 +30,8 @@ Called from apps as `willsawyerrrr/platform/.github/workflows/<name>@main`.
 
 `templates/` holds the formula, cask and workflow files `scripts/add-app` and the docs copy into apps and the tap. Placeholders such as `@NAME@` are substituted when used.
 
+`templates/swift/` is the telemetry code Swift apps copy verbatim; see its [README](templates/swift/README.md).
+
 ## Tests
 
 `tests/` holds [bats](https://github.com/bats-core/bats-core) tests for the scripts and the templates they render. Network tools are stubbed, so they run offline.
@@ -40,3 +43,5 @@ BATS_LIB_PATH="$(npm root -g)" bats tests/
 ```
 
 CI runs them in the `test` job, which `CI Status` requires.
+
+`tests/swift-template` builds `templates/swift` for iOS and macOS with extension-only APIs and warnings as errors; CI runs it in the `swift-template` job.
