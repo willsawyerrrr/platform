@@ -31,10 +31,28 @@ jobs:
           echo "BATS_LIB_PATH=$(npm root -g)" >> "$GITHUB_ENV"
       - run: bats tests/
 
+  swift-template:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    defaults:
+      run:
+        working-directory: tests/swift-template
+    strategy:
+      matrix:
+        destination: ["generic/platform=iOS Simulator", "generic/platform=macOS"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/xcode-cache
+        with:
+          key: swift-template-${{ strategy.job-index }}
+      - run: xcodebuild -scheme SwiftTemplate -destination "${{ matrix.destination }}" APPLICATION_EXTENSION_API_ONLY=YES build
+
   ci-status:
     name: CI Status
     if: always()
-    needs: [lint, test]
+    needs: [lint, test, swift-template]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled
