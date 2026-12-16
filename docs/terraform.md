@@ -10,7 +10,7 @@ Grafana Cloud configuration lives in code, applied with the [`grafana/grafana`](
 | `terraform/modules/grafana-service` | One service's dashboard and alert rules |
 | `terraform/modules/grafana-app` | One app's overview dashboard, covering all its services |
 | `terraform/modules/grafana-panels` | The queries and panels both share, so the two dashboards can't drift; creates no resources |
-| `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests, `apply` on pushes to `main` |
+| `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests that change the Terraform, `apply` on pushes to `main` |
 
 To adopt a resource that already exists, add an `import` block, apply it, then delete the block.
 
@@ -98,6 +98,8 @@ grafana:
   secrets:
     OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 ```
+
+A pull request plans only when it changes the root (`working-directory`), a local module the root calls, or `.github/workflows/terraform-grafana.yml`; otherwise the job skips loading credentials and planning, leaves a notice, and stays green. Modules sourced from git (`ref=main`) can't change in the app's pull request: a platform pull request changing a shared module is checked by its `grafana-modules` job, and each app's next push to `main` applies it.
 
 The repo's `OP_ENVIRONMENT_IDS` must include Shared. The workflow creates the workspace in local execution mode if it is missing (`terraform init` alone creates it in remote mode).
 

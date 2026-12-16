@@ -32,8 +32,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       credentials: ${{ steps.credentials.outputs.present }}
+      changed: ${{ steps.changes.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit; its first parent is the base branch.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ~1.17.0
@@ -43,6 +47,26 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+      # Plans only when the pull request touches the root, a local module it calls, or this workflow.
+      - name: Check for Terraform changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          dirs=.
+          if [[ -f .terraform/modules/modules.json ]]; then
+            dirs=$(jq -r '.Modules[].Dir | select(startswith(".terraform/") | not)' .terraform/modules/modules.json)
+          fi
+          paths=(.github/workflows/terraform-grafana.yml)
+          while read -r dir; do
+            paths+=("$(realpath -m --relative-to="$GITHUB_WORKSPACE" "$dir")")
+          done <<< "$dirs"
+          cd "$GITHUB_WORKSPACE"
+          if git rev-parse -q --verify HEAD^2 > /dev/null && git diff --quiet HEAD^1 HEAD -- "${paths[@]}"; then
+            echo "::notice::Pull request changes nothing under ${paths[*]}; skipping plan"
+          else
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
       - id: credentials
         env:
           TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
@@ -53,12 +77,13 @@ jobs:
             echo "::notice::OP_SERVICE_ACCOUNT_TOKEN is not set; skipping plan and apply"
           fi
 
-  # Plans on pull requests; applies on pushes to `main`.
+  # Plans on pull requests that change the Terraform; applies on pushes to `main`.
   terraform:
     needs: check
     if: >-
       needs.check.outputs.credentials == 'true' &&
-      (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      ((github.event_name == 'pull_request' && needs.check.outputs.changed == 'true') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     concurrency:
       group: terraform-${{ inputs.organization }}-${{ inputs.workspace }}
