@@ -1,7 +1,7 @@
 # Cloud resources created before this configuration, adopted with `import` blocks.
 
 data "grafana_cloud_access_policies" "existing" {
-  for_each      = toset(["otlp-write", "faro-sourcemaps"])
+  for_each      = toset(["otlp-write"])
   name_filter   = each.key
   region_filter = local.region
 }
@@ -15,26 +15,8 @@ import {
 resource "grafana_cloud_access_policy" "otlp_write" {
   region       = local.region
   name         = "otlp-write"
-  display_name = "otlp-write"
+  display_name = "OTLP Write"
   scopes       = ["logs:write", "traces:write", "metrics:write"]
-
-  realm {
-    type       = "stack"
-    identifier = local.stack_id
-  }
-}
-
-import {
-  to = grafana_cloud_access_policy.faro_sourcemaps
-  id = "${local.region}:${one(data.grafana_cloud_access_policies.existing["faro-sourcemaps"].access_policies).id}"
-}
-
-# Uploads web apps' source maps to Frontend Observability at build time.
-resource "grafana_cloud_access_policy" "faro_sourcemaps" {
-  region       = local.region
-  name         = "faro-sourcemaps"
-  display_name = "faro-sourcemaps"
-  scopes       = ["sourcemaps:read", "sourcemaps:write", "sourcemaps:delete"]
 
   realm {
     type       = "stack"

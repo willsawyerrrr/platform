@@ -6,7 +6,7 @@ Grafana Cloud configuration lives in code, applied with the [`grafana/grafana`](
 
 | Path | Holds |
 | --- | --- |
-| `terraform/grafana` | Stack-wide configuration, workspace `platform-grafana`: the `Services` and `Platform` folders, the `Email` contact point (`will@willsawyerrrr.dev`, the `alert_email` variable), the default notification policy, the Cloud access policies `otlp-write` and `faro-sourcemaps`, and the `nest-pwa` Faro app (ID 741) |
+| `terraform/grafana` | Stack-wide configuration, workspace `platform-grafana`: the `Services` and `Platform` folders, the `Email` contact point (`will@willsawyerrrr.dev`, the `alert_email` variable), the default notification policy, the Cloud access policy `otlp-write`, and the `nest-pwa` Faro app (ID 741) |
 | `terraform/modules/grafana-service` | One service's dashboard and alert rules |
 | `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests, `apply` on pushes to `main` |
 

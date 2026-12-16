@@ -32,12 +32,12 @@ resource "grafana_apps_notifications_receiver_v1beta1" "email" {
 # The stack's default routing tree always exists, so it is adopted rather than created.
 import {
   to = grafana_apps_notifications_routingtree_v1beta1.default
-  id = "default"
+  id = "user-defined"
 }
 
 resource "grafana_apps_notifications_routingtree_v1beta1" "default" {
   metadata {
-    uid = "default"
+    uid = "user-defined"
   }
 
   spec {

@@ -19,5 +19,6 @@ terraform {
 
 # `auth` comes from `GRAFANA_AUTH` and `cloud_access_policy_token` from `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`.
 provider "grafana" {
-  url = "https://willsawyerrrrdev.grafana.net"
+  url      = "https://willsawyerrrrdev.grafana.net"
+  stack_id = local.stack_id
 }
