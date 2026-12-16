@@ -51,10 +51,31 @@ jobs:
       - if: matrix.destination == 'generic/platform=macOS'
         run: xcodebuild -scheme SwiftTemplate -destination platform=macOS test
 
+  grafana:
+    uses: ./.github/workflows/terraform-grafana.yml
+    with:
+      working-directory: terraform/grafana
+      workspace: platform-grafana
+    secrets: inherit
+
+  grafana-service-module:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/modules/grafana-service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
+          terraform_wrapper: false
+      - run: terraform init -backend=false
+      - run: terraform validate
+
   ci-status:
     name: CI Status
     if: always()
-    needs: [lint, test, swift-template]
+    needs: [lint, test, swift-template, grafana, grafana-service-module]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled

@@ -1,0 +1,93 @@
+# Grafana Terraform
+
+Grafana Cloud configuration lives in code, applied with the [`grafana/grafana`](https://registry.terraform.io/providers/grafana/grafana/latest/docs) provider. State lives in HCP Terraform (organization `willsawyerrrr-dev`), one workspace per root, in local execution mode: GitHub Actions runs the plans and applies.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `terraform/grafana` | Stack-wide configuration, workspace `platform-grafana`: the `Services` and `Platform` folders, the `Email` contact point (`will@willsawyerrrr.dev`, the `alert_email` variable), the default notification policy, the Cloud access policies `otlp-write` and `faro-sourcemaps`, and the `nest-pwa` Faro app (ID 741) |
+| `terraform/modules/grafana-service` | One service's dashboard and alert rules |
+| `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests, `apply` on pushes to `main` |
+
+Resources that predate this configuration (the access policies, the Faro app and the default notification policy) are adopted with `import` blocks; the access policies' IDs are looked up by name.
+
+## `grafana-service`
+
+From [Telemetry](telemetry.md)'s App Observability span metrics (`traces_spanmetrics_calls_total`, `traces_spanmetrics_latency`, labelled `service_namespace` and `service`) and Loki logs:
+
+- A dashboard `<namespace> / <name>` with an environment selector: request rate, error ratio, p50/p95/p99 latency and logs. `kind = "server"` reads server spans; `kind = "native"` reads the app's outbound client spans and adds the MetricKit diagnostics `templates/swift` logs (`event_name` `app.crash`, `app.hang`, …).
+- For `kind = "server"`, two production alert rules: error ratio above `error_ratio_threshold` (default 5%) and p95 latency above `latency_p95_threshold_seconds` (default 1 s), each over `alert_window` (10m) and held for `alert_for` (5m). Span metrics carry no HTTP status, so the error ratio counts server spans with status `ERROR`: 5xx responses and thrown errors, not 4xx. Neither rule evaluates below `alert_min_requests` (20) requests in the window. Alerts route through the notification policy unless `contact_point` is set.
+
+## Adopting it in an app
+
+Add `grafana/main.tf`:
+
+```hcl
+terraform {
+  required_version = "~> 1.17"
+
+  cloud {
+    organization = "willsawyerrrr-dev"
+
+    workspaces {
+      name = "<repo>-grafana"
+    }
+  }
+
+  required_providers {
+    grafana = {
+      source  = "grafana/grafana"
+      version = "~> 5.3"
+    }
+  }
+}
+
+provider "grafana" {
+  url = "https://willsawyerrrrdev.grafana.net"
+}
+
+module "web" {
+  source            = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-service?ref=main"
+  service_namespace = "<repo>"
+  service_name      = "web"
+  kind              = "server"
+  folder_uid        = "services"
+}
+```
+
+Then `terraform -chdir=grafana init` under `scripts/load-env` (below), commit `.terraform.lock.hcl` after `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64`, ignore `.terraform/`, and call the workflow from CI, adding the job to `CI Status`'s `needs:`:
+
+```yaml
+grafana:
+  uses: willsawyerrrr/platform/.github/workflows/terraform-grafana.yml@main
+  with:
+    workspace: <repo>-grafana
+  secrets:
+    OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+```
+
+The repo's `OP_ENVIRONMENT_IDS` must include Shared. The workflow creates the workspace in local execution mode if it is missing (`terraform init` alone creates it in remote mode).
+
+## Credentials
+
+The workflow loads `TF_TOKEN_app_terraform_io`, `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` from the Shared 1Password Environment ([1Password Environments](1password-environments.md)). Without `OP_SERVICE_ACCOUNT_TOKEN`, or with any of the three missing, plan and apply are skipped and the run stays green.
+
+To create the Grafana credentials and add both to the Shared Environment:
+
+1. `GRAFANA_AUTH`: in Grafana, Administration → Users and access → Service accounts → Add service account, display name `terraform`, role Admin. Add service account token, no expiry; the token is the value.
+2. `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`: in Grafana, Administration → Users and access → Cloud access policies (or grafana.com → Security → Access Policies) → Create access policy, name `terraform`, realm the `willsawyerrrr-dev` organization (all stacks), scopes `accesspolicies:read`, `accesspolicies:write`, `accesspolicies:delete`, `stacks:read`, `frontend-observability:read`, `frontend-observability:write`, `frontend-observability:delete`. Add token, no expiry; the token is the value.
+
+Store each in 1Password → Developer → Environments → Shared. Platform's own CI also needs the `OP_SERVICE_ACCOUNT_TOKEN` secret and `OP_ENVIRONMENT_IDS` variable (Shared) before its `grafana` job plans and applies.
+
+Review the first plan in a pull request before merging: the imported resources' arguments mirror their known settings, and any difference shows there as an in-place update.
+
+## Local runs
+
+```sh
+cd terraform/grafana
+~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform init
+~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform plan
+```
+
+Apply only through CI.

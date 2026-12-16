@@ -1,0 +1,115 @@
+name: Terraform Grafana
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the Terraform root module.
+        type: string
+        default: grafana
+      workspace:
+        description: HCP Terraform workspace the root's `cloud` block names; created in local execution mode if missing.
+        type: string
+        required: true
+      organization:
+        description: HCP Terraform organization.
+        type: string
+        default: willsawyerrrr-dev
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN:
+        description: Token of a service account with access to the 1Password Environments listed in the `OP_ENVIRONMENT_IDS` variable. Without it, plan and apply are skipped.
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      credentials: ${{ steps.credentials.outputs.present }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - working-directory: ${{ inputs.working-directory }}
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - id: credentials
+        env:
+          TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          if [[ -n "$TOKEN" ]]; then
+            echo present=true >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::OP_SERVICE_ACCOUNT_TOKEN is not set; skipping plan and apply"
+          fi
+
+  # Plans on pull requests; applies on pushes to `main`.
+  terraform:
+    needs: check
+    if: >-
+      needs.check.outputs.credentials == 'true' &&
+      (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-${{ inputs.organization }}-${{ inputs.workspace }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      TF_CLOUD_ORGANIZATION: ${{ inputs.organization }}
+      TF_WORKSPACE: ${{ inputs.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ~1.17.0
+          terraform_wrapper: false
+      - uses: willsawyerrrr/platform/.github/actions/load-op-environment@main
+        with:
+          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          environments: ${{ vars.OP_ENVIRONMENT_IDS }}
+      - name: Check the Terraform credentials
+        id: credentials
+        run: |
+          missing=()
+          for name in TF_TOKEN_app_terraform_io GRAFANA_AUTH GRAFANA_CLOUD_ACCESS_POLICY_TOKEN; do
+            [[ -n "${!name:-}" ]] || missing+=("$name")
+          done
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo ready=true >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::${missing[*]} not in the 1Password Environments; skipping plan and apply"
+          fi
+      - name: Ensure the workspace executes locally
+        if: steps.credentials.outputs.ready == 'true'
+        run: |
+          api="https://app.terraform.io/api/v2/organizations/$TF_CLOUD_ORGANIZATION/workspaces"
+          auth=(-H "Authorization: Bearer $TF_TOKEN_app_terraform_io" -H "Content-Type: application/vnd.api+json")
+          body=$(jq -nc --arg name "$TF_WORKSPACE" '{data: {type: "workspaces", attributes: {name: $name, "execution-mode": "local"}}}')
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$api/$TF_WORKSPACE")
+          case "$status" in
+            200) curl -fsS -o /dev/null -X PATCH "${auth[@]}" -d "$body" "$api/$TF_WORKSPACE" ;;
+            404) curl -fsS -o /dev/null -X POST "${auth[@]}" -d "$body" "$api" ;;
+            *) echo "::error::HCP Terraform returned $status for workspace $TF_WORKSPACE"; exit 1 ;;
+          esac
+      - if: steps.credentials.outputs.ready == 'true'
+        run: terraform init
+      - name: Plan
+        if: steps.credentials.outputs.ready == 'true' && github.event_name == 'pull_request'
+        run: |
+          terraform plan -no-color -out=tfplan
+          { echo '```'; terraform show -no-color tfplan; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply
+        if: steps.credentials.outputs.ready == 'true' && github.event_name == 'push'
+        run: terraform apply -auto-approve -no-color

@@ -18,7 +18,7 @@ Reusable workflows load the Environments with the composite action `.github/acti
 Shared Environments:
 
 - Apple Development (`b5zkkwxuutlttwbrv5xhgojye4`): `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`.
-- Shared (`3i642eynjpsx2uctyqlexobgge`): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PAT`, `GITHUB_TOKEN`, `LINEAR_API_KEY`, `VERCEL_TOKEN`, `RECRAFT_API_KEY`, `RESEND_API_KEY`, `DIGITALOCEAN_TOKEN`, `HF_TOKEN`, `TAP_DEPLOY_KEY`, and the Grafana Cloud OTLP gateway variables `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (Basic auth with a Cloud Access Policy token scoped `logs:write`, `traces:write`, `metrics:write`) and `OTEL_EXPORTER_OTLP_PROTOCOL` ([Telemetry](telemetry.md)).
+- Shared (`3i642eynjpsx2uctyqlexobgge`): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PAT`, `GITHUB_TOKEN`, `LINEAR_API_KEY`, `VERCEL_TOKEN`, `RECRAFT_API_KEY`, `RESEND_API_KEY`, `DIGITALOCEAN_TOKEN`, `HF_TOKEN`, `TAP_DEPLOY_KEY`, `TF_TOKEN_app_terraform_io` (HCP Terraform), `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` ([Grafana Terraform](terraform.md)), and the Grafana Cloud OTLP gateway variables `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (Basic auth with a Cloud Access Policy token scoped `logs:write`, `traces:write`, `metrics:write`) and `OTEL_EXPORTER_OTLP_PROTOCOL` ([Telemetry](telemetry.md)).
 
 Per calling repo:
 
@@ -26,13 +26,14 @@ Per calling repo:
 - Secret `OP_SERVICE_ACCOUNT_TOKEN`: the service account's token.
 - Variable `OP_ENVIRONMENT_IDS`: every Environment the repo's workflows need, in precedence order, e.g. `b5zkkwxuutlttwbrv5xhgojye4 3i642eynjpsx2uctyqlexobgge <project-id>`. An iOS app needs Apple Development; a Homebrew formula needs Shared; a signed cask needs both.
 
-Platform's own workflows load no Environment.
+Platform's own CI loads Shared only for its `grafana` job, which skips plan and apply until `OP_SERVICE_ACCOUNT_TOKEN` is set.
 
 | Workflow | Variables |
 | --- | --- |
 | `ios-testflight.yml` | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DEVELOPMENT_TEAM` (Apple Development) |
 | `release.yml` (cask signing, all optional) | `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` (Apple Development) |
 | `homebrew.yml` | `TAP_DEPLOY_KEY` (Shared) |
+| `terraform-grafana.yml` | `TF_TOKEN_app_terraform_io`, `GRAFANA_AUTH`, `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` (Shared; [Grafana Terraform](terraform.md)) |
 | `scripts/generate-logo` (local) | `RECRAFT_API_KEY` (Shared) |
 
 ## Local development

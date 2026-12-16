@@ -9,6 +9,7 @@ Engineering platform shared by all willsawyerrrr.dev projects.
 - [1Password Environments](docs/1password-environments.md): load CI and local secrets from 1Password.
 - [Xcode build cache](docs/xcode-cache.md): reuse Swift packages and build products across Xcode jobs.
 - [Telemetry](docs/telemetry.md): export logs and traces to Grafana Cloud.
+- [Grafana Terraform](docs/terraform.md): manage Grafana Cloud dashboards, alerts and access policies in code.
 
 ## Reusable workflows
 
@@ -17,6 +18,7 @@ Called from apps as `willsawyerrrr/platform/.github/workflows/<name>@main`.
 - `release.yml`: tag the next version and publish a GitHub release, optionally building a cask asset and updating the tap.
 - `homebrew.yml`: point a tap formula or cask at a release.
 - `ios-testflight.yml`: archive an iOS app and upload it to TestFlight.
+- `terraform-grafana.yml`: plan and apply a Grafana Terraform root.
 
 ## Scripts
 
