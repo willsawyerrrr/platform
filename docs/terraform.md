@@ -71,7 +71,7 @@ The repo's `OP_ENVIRONMENT_IDS` must include Shared. The workflow creates the wo
 
 ## Credentials
 
-The workflow loads `TF_TOKEN_app_terraform_io`, `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` from the Shared 1Password Environment ([1Password Environments](1password-environments.md)). Without `OP_SERVICE_ACCOUNT_TOKEN`, or with any of the three missing, plan and apply are skipped and the run stays green.
+`TF_TOKEN_app_terraform_io` is a team token for the `owners` team (HCP Terraform → Organization settings → Teams → owners → Create a team token): organization tokens can't lock or write workspace state. The workflow loads `TF_TOKEN_app_terraform_io`, `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` from the Shared 1Password Environment ([1Password Environments](1password-environments.md)). Without `OP_SERVICE_ACCOUNT_TOKEN`, or with any of the three missing, plan and apply are skipped and the run stays green.
 
 To create the Grafana credentials and add both to the Shared Environment:
 
