@@ -68,4 +68,4 @@ Swift apps copy [`templates/swift`](../templates/swift/README.md), which reads t
 
 ## Viewing
 
-Grafana Cloud → Explore: logs in Loki, traces in Tempo. Resource attributes become labels, e.g. `{service_namespace="nest", service_name="ios", deployment_environment="production"}`. A log line's trace ID links to its trace. Crash reports: `{service_namespace="nest"} | event_name="app.crash"`.
+Grafana Cloud → Explore: logs in Loki, traces in Tempo. Resource attributes become labels, e.g. `{service_namespace="nest", service_name="ios", deployment_environment="production"}`. A log line's trace ID links to its trace. Crash reports: `{service_namespace="nest"} | event_name="app.crash"`. Each service's dashboard and alerts come from [Grafana Terraform](terraform.md).
