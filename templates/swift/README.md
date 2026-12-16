@@ -5,7 +5,7 @@ OpenTelemetry logs, traces and MetricKit crash reports for iOS and macOS apps an
 | File | Holds |
 | --- | --- |
 | `Telemetry.swift` | `Telemetry.bootstrap`, `bootstrapExtension`, `flush`, lifecycle flushing |
-| `Log.swift` | `Log`: `os.Logger` plus OpenTelemetry log records |
+| `Log.swift` | `Log`: `os.Logger` plus OpenTelemetry log records; `SafelyDescribedError` and the scrubbed `exportDescription` |
 | `Tracing.swift` | `Telemetry.withSpan`, `URLRequest.injectTraceContext()`, `URLSession.tracedData(for:)` |
 | `TelemetryBuffer.swift` | App Group buffer extensions write and the host app uploads |
 | `CrashReporting.swift` | MetricKit crash, hang and resource diagnostics as log records |
@@ -90,6 +90,24 @@ try await Telemetry.withSpan("sync") { span in
 ```
 
 Logs inside `withSpan` carry its trace and span IDs; spans started inside it are its children. `request.injectTraceContext()` adds `traceparent` without a client span. Never log secrets, tokens, auth headers or personal data.
+
+### Errors
+
+An error passed to `Log.error`/`Log.fault` or thrown out of `withSpan` is exported as its `exportDescription` only (`exception.message`, the span's status and its `exception` event), never its description, `localizedDescription` or `userInfo`, which can hold record IDs, personal data, URLs with tokens or server messages; `exception.type` is the Swift type name:
+
+| Error | Exported |
+| --- | --- |
+| `CKError` | Code and name; a partial failure's partial errors counted by code, never their item IDs: `CKError 2 partialFailure {CKError 11 unknownItem ×2}` |
+| `SafelyDescribedError` | Its `safeDescription` |
+| Anything else | `<domain> <code>`, e.g. `NSURLErrorDomain -1009` |
+
+To export more for an error type, conform it to `SafelyDescribedError` with text that never holds personal data, identifiers, URLs, tokens or server messages:
+
+```swift
+extension SyncError: SafelyDescribedError {
+  var safeDescription: String { "sync failed: \(stage)" }
+}
+```
 
 ## Crash reporting
 
