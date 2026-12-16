@@ -10,7 +10,7 @@ Shared reusable workflows, scripts and templates for willsawyerrrr.dev projects.
 - Keep `docs/` in sync with workflows, scripts and templates.
 - Secrets come from shared 1Password Environments (Apple Development, Shared), never `secrets.*`/`vars.*` beyond `secrets.OP_SERVICE_ACCOUNT_TOKEN` and `vars.OP_ENVIRONMENT_IDS`: workflows load them with `.github/actions/load-op-environment` and local development runs commands under `scripts/load-env` with the mounted `.env` files (see the doc). Keep `docs/1password-environments.md` in sync.
 - `templates/` use `@NAME@`-style placeholders and are not valid workflows, formulae or casks until filled.
-- `templates/swift/` is the telemetry code Swift apps copy verbatim. The `swift-template` CI job builds it through `tests/swift-template` for iOS and macOS; keep its README and `docs/telemetry.md` in sync.
+- `templates/swift/` is the telemetry code Swift apps copy verbatim. The `swift-template` CI job builds it through `tests/swift-template` for iOS and macOS and runs its tests on macOS; keep its README and `docs/telemetry.md` in sync.
 - `scripts/add-app` handles both formulae and casks (`--cask`); keep the formula and cask paths, their templates and `docs/homebrew-tap.md` in sync.
 - `ci.yml` ends with a `CI Status` job that `needs:` every other job in the workflow; add new jobs to its `needs:`. The `main` ruleset requires a pull request (squash merges only) and `CI Status`, and blocks force pushes and deletion.
 - `ci.yml` runs pre-commit on Python 3.15, pinned by `.python-version` (the local toolchain).

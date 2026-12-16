@@ -48,6 +48,8 @@ jobs:
         with:
           key: swift-template-${{ strategy.job-index }}
       - run: xcodebuild -scheme SwiftTemplate -destination "${{ matrix.destination }}" APPLICATION_EXTENSION_API_ONLY=YES build
+      - if: matrix.destination == 'generic/platform=macOS'
+        run: xcodebuild -scheme SwiftTemplate -destination platform=macOS test
 
   ci-status:
     name: CI Status
