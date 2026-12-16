@@ -9,6 +9,7 @@ Every project exports OpenTelemetry logs and traces to Grafana Cloud over OTLP/H
 | `service.namespace` | The repo name, e.g. `nest`, `personal-shopper` |
 | `service.name` | The component, e.g. `web`, `mcp-server`, `edge-functions`, `server`, `ios`, `macos`, `ios-widget` |
 | `deployment.environment` | `production`, `preview` or `development`; from `VERCEL_ENV` on Vercel, the build configuration in Swift (`DEBUG` → `development`) |
+| `deployment.environment.name` | The same value as `deployment.environment`, under its current semantic-convention name (Grafana Application Observability reads it); servers set both |
 | `service.version` | The git SHA where available (`VERCEL_GIT_COMMIT_SHA`, a build arg); `CFBundleShortVersionString (CFBundleVersion)` in apps |
 
 Log records carry the current trace and span IDs and a mapped severity. Never log secrets, tokens, cookies, auth headers or personal data.
@@ -36,6 +37,21 @@ Export with batch processors:
 
 - Serverless: flush after the response is sent, with `after()` in Next.js, `waitUntil` from `@vercel/functions` in plain Vercel functions and `EdgeRuntime.waitUntil` in Supabase Edge Functions.
 - Long-lived processes: flush on `SIGTERM`.
+
+### Request logs
+
+Every server emits exactly one log record per handled request, inside the request's server span so it carries its trace and span IDs:
+
+| Field | Value |
+| --- | --- |
+| Body | `request completed` |
+| Severity | `INFO`; `WARN` for a 4xx status; `ERROR` for a 5xx status or a thrown error |
+| `http.request.method` | The method |
+| `http.route` | The route template (e.g. `/projects/[slug]`), never the raw path |
+| `http.response.status_code` | The status |
+| `duration_ms` | The handling time in whole milliseconds |
+
+Never the query string, headers, cookies, tokens, bodies or user identifiers. Emit it from one central place: a Fastify `onResponse` hook, the handler wrapper of a plain Vercel or Edge function, or, in Next.js, a span processor that reads Next.js's root request span (`BaseServer.handleRequest`, which holds the method, route and status) and flushes the log processors whenever `@vercel/otel` flushes spans after a response. Requests Next.js middleware answers itself (e.g. redirects) have no root request span and are not logged. Query them with `{service_namespace="<repo>"} |= "request completed"`.
 
 Node projects pin the same Node major as everything else (Node 26).
 
