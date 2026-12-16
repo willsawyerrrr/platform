@@ -74,21 +74,65 @@ private final class SpanRecorder: SpanProcessor, @unchecked Sendable {
     #expect(Log.exceptionAttributes(nil).isEmpty)
   }
 
-  @Test func spanRecordsExportDescriptionOnly() throws {
-    let recorder = SpanRecorder.shared
-    let name = "test.\(UUID().uuidString)"
-    var thrown: (any Error)?
-    do {
-      try Telemetry.withSpan(name) { _ in throw partialFailure() }
-    } catch {
-      thrown = error
+  @Test func bridgedErrorsExportTheirSwiftTypeOrDomain() {
+    let cases: [(error: any Error, type: String, errorType: String)] = [
+      (CKError(.unknownItem), "CKError", "CKError.unknownItem"),
+      (NSError(domain: CKErrorDomain, code: 2), "CKError", "CKError.partialFailure"),
+      (URLError(.notConnectedToInternet), "URLError", "URLError -1009"),
+      (NSError(domain: NSURLErrorDomain, code: -1009), "URLError", "URLError -1009"),
+      (NSError(domain: NSCocoaErrorDomain, code: 4), "CocoaError", "CocoaError 4"),
+      (NSError(domain: "com.apple.healthkit", code: 5), "HKError", "HKError 5"),
+      (NSError(domain: "CBErrorDomain", code: 6), "CBError", "CBError 6"),
+      (NSError(domain: "CBATTErrorDomain", code: 3), "CBATTError", "CBATTError 3"),
+      (NSError(domain: "com.example.sdk", code: 3), "com.example.sdk", "com.example.sdk 3"),
+    ]
+    for (error, type, errorType) in cases {
+      #expect(error.exportType == type)
+      #expect(error.exportErrorType == errorType)
     }
-    let span = try #require(recorder.span(named: name))
+  }
+
+  @Test func swiftErrorsExportTheirTypeName() {
+    #expect(LocalError.missing("/Users/someone").exportType == String(reflecting: LocalError.self))
+    #expect(LocalError.missing("/Users/someone").exportErrorType == String(reflecting: LocalError.self))
+    #expect(SyncError(path: "/Users/someone").exportErrorType == String(reflecting: SyncError.self))
+  }
+
+  @Test func spanRecordsExportDescriptionOnly() throws {
+    var thrown: (any Error)?
+    let span = try failedSpan { thrown = $0 }
     let exported = "\(span.status) \(span.events.map(\.attributes)) \(span.attributes)"
     #expect(!exported.contains("reading-"))
     #expect(span.status == .error(description: "CKError 2 partialFailure {CKError 11 unknownItem ×2}"))
     let event = try #require(span.events.first { $0.name == "exception" })
     #expect(event.attributes["exception.message"] == .string("CKError 2 partialFailure {CKError 11 unknownItem ×2}"))
     #expect((thrown as? CKError)?.partialErrorsByItemID?.count == 2)
+  }
+
+  @Test func failedSpanSetsErrorType() throws {
+    let span = try failedSpan()
+    #expect(span.attributes["error.type"] == .string("CKError.partialFailure"))
+    let event = try #require(span.events.first { $0.name == "exception" })
+    #expect(event.attributes["exception.type"] == .string("CKError"))
+
+    let bridged = try failedSpan(throwing: NSError(domain: "com.apple.healthkit", code: 5))
+    #expect(bridged.attributes["error.type"] == .string("HKError 5"))
+    let bridgedEvent = try #require(bridged.events.first { $0.name == "exception" })
+    #expect(bridgedEvent.attributes["exception.type"] == .string("HKError"))
+  }
+
+  /// The ended span of a `withSpan` that throws `error`, passing the rethrown error to `caught`.
+  private func failedSpan(
+    throwing error: any Error = partialFailure(),
+    caught: (any Error) -> Void = { _ in }
+  ) throws -> SpanData {
+    let recorder = SpanRecorder.shared
+    let name = "test.\(UUID().uuidString)"
+    do {
+      try Telemetry.withSpan(name) { _ in throw error }
+    } catch {
+      caught(error)
+    }
+    return try #require(recorder.span(named: name))
   }
 }
