@@ -10,7 +10,7 @@ Grafana Cloud configuration lives in code, applied with the [`grafana/grafana`](
 | `terraform/modules/grafana-service` | One service's dashboard and alert rules |
 | `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests, `apply` on pushes to `main` |
 
-Resources that predate this configuration (the access policies, the Faro app and the default notification policy) are adopted with `import` blocks; the access policies' IDs are looked up by name.
+To adopt a resource that already exists, add an `import` block, apply it, then delete the block.
 
 ## `grafana-service`
 
@@ -80,7 +80,7 @@ To create the Grafana credentials and add both to the Shared Environment:
 
 Store each in 1Password → Developer → Environments → Shared. Platform's own CI also needs the `OP_SERVICE_ACCOUNT_TOKEN` secret and `OP_ENVIRONMENT_IDS` variable (Shared) before its `grafana` job plans and applies.
 
-Review the first plan in a pull request before merging: the imported resources' arguments mirror their known settings, and any difference shows there as an in-place update.
+Review a plan that imports resources in a pull request before merging: any difference between the code and the live resource shows there as an in-place update.
 
 ## Local runs
 
