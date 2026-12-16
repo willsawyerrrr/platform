@@ -75,8 +75,8 @@ The workflow loads `TF_TOKEN_app_terraform_io`, `GRAFANA_AUTH` and `GRAFANA_CLOU
 
 To create the Grafana credentials and add both to the Shared Environment:
 
-1. `GRAFANA_AUTH`: in Grafana, Administration → Users and access → Service accounts → Add service account, display name `terraform`, role Admin. Add service account token, no expiry; the token is the value.
-2. `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`: in Grafana, Administration → Users and access → Cloud access policies (or grafana.com → Security → Access Policies) → Create access policy, name `terraform`, realm the `willsawyerrrr-dev` organization (all stacks), scopes `accesspolicies:read`, `accesspolicies:write`, `accesspolicies:delete`, `stacks:read`, `frontend-observability:read`, `frontend-observability:write`, `frontend-observability:delete`. Add token, no expiry; the token is the value.
+1. `GRAFANA_AUTH`: in Grafana, Administration → Users and access → Service accounts → Add service account, display name `terraform`, role Admin. Add service account token, name `terraform`, no expiry; the token is the value.
+2. `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`: in Grafana, Administration → Users and access → Cloud access policies (or grafana.com → Security → Access Policies) → Create access policy, name `terraform`, realm the `willsawyerrrr-dev` organization (all stacks), scopes `accesspolicies:read`, `accesspolicies:write`, `accesspolicies:delete`, `stacks:read`, `frontend-observability:read`, `frontend-observability:write`, `frontend-observability:delete`. Add token, name `terraform`, no expiry; the token is the value.
 
 Store each in 1Password → Developer → Environments → Shared. Platform's own CI also needs the `OP_SERVICE_ACCOUNT_TOKEN` secret and `OP_ENVIRONMENT_IDS` variable (Shared) before its `grafana` job plans and applies.
 
