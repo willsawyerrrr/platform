@@ -11,6 +11,10 @@ Every project exports OpenTelemetry logs and traces to Grafana Cloud over OTLP/H
 | `deployment.environment` | `production`, `preview` or `development`; from `VERCEL_ENV` on Vercel, the build configuration in Swift (`DEBUG` → `development`) |
 | `deployment.environment.name` | The same value as `deployment.environment`, under its current semantic-convention name (Grafana Application Observability reads it); servers set both |
 | `service.version` | The git SHA where available (`VERCEL_GIT_COMMIT_SHA`, a build arg); `CFBundleShortVersionString (CFBundleVersion)` in apps |
+| `cloud.platform` | `aws_lambda` on Vercel (`VERCEL` set), the platform Vercel Functions run on; Grafana Application Observability recognises it as serverless, and has no Vercel value |
+| `host.id` | The machine ID on a long-lived host, e.g. `FLY_MACHINE_ID` on Fly.io |
+
+Servers set `cloud.platform` or `host.id` so Application Observability can identify their host; without either its host-attributes quality check fails. Never set either off the platform (local development, CI).
 
 Log records carry the current trace and span IDs and a mapped severity. Never log secrets, tokens, cookies, auth headers or personal data.
 
