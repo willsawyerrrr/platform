@@ -48,8 +48,8 @@ iOS, macOS, Windows and browser clients send OTLP/HTTP (protobuf or JSON) to the
 
 The relay holds the Grafana token, accepts only allow-listed `service.namespace` values (one per repo), caps body size and rate-limits. Adding a client to a new repo means allow-listing its namespace in `telemetry-relay`.
 
-Swift apps copy [`templates/swift`](../templates/swift/README.md), which reads the relay URL from the `TelemetryEndpoint` Info.plist key (an empty string disables export) and buffers app extensions' records for the host app to upload.
+Swift apps copy [`templates/swift`](../templates/swift/README.md), which reads the relay URL from the `TelemetryEndpoint` Info.plist key (an empty string disables export), buffers app extensions' records for the host app to upload, and reports MetricKit crashes, hangs, CPU and disk-write exceptions and slow launches as log records (`event.name` `app.crash`, `app.hang`, …, with `exception.*` attributes and an unsymbolicated `exception.stacktrace`; see the template README to symbolicate). Apps adopt changes to the template by copying its files again.
 
 ## Viewing
 
-Grafana Cloud → Explore: logs in Loki, traces in Tempo. Resource attributes become labels, e.g. `{service_namespace="nest", service_name="ios", deployment_environment="production"}`. A log line's trace ID links to its trace.
+Grafana Cloud → Explore: logs in Loki, traces in Tempo. Resource attributes become labels, e.g. `{service_namespace="nest", service_name="ios", deployment_environment="production"}`. A log line's trace ID links to its trace. Crash reports: `{service_namespace="nest"} | event_name="app.crash"`.

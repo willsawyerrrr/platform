@@ -1,6 +1,6 @@
 # Swift telemetry
 
-OpenTelemetry logs and traces for iOS and macOS apps and their extensions, exported to the telemetry relay (`https://telemetry.willsawyerrrr.dev`), which forwards them to Grafana Cloud. Conventions: [`docs/telemetry.md`](../../docs/telemetry.md).
+OpenTelemetry logs, traces and MetricKit crash reports for iOS and macOS apps and their extensions, exported to the telemetry relay (`https://telemetry.willsawyerrrr.dev`), which forwards them to Grafana Cloud. Conventions: [`docs/telemetry.md`](../../docs/telemetry.md).
 
 | File | Holds |
 | --- | --- |
@@ -8,12 +8,13 @@ OpenTelemetry logs and traces for iOS and macOS apps and their extensions, expor
 | `Log.swift` | `Log`: `os.Logger` plus OpenTelemetry log records |
 | `Tracing.swift` | `Telemetry.withSpan`, `URLRequest.injectTraceContext()`, `URLSession.tracedData(for:)` |
 | `TelemetryBuffer.swift` | App Group buffer extensions write and the host app uploads |
+| `CrashReporting.swift` | MetricKit crash, hang and resource diagnostics as log records |
 
-Requires Swift 6, iOS 18 or macOS 15. CI builds these files for iOS and macOS with extension-only APIs and warnings as errors (`tests/swift-template`).
+Requires Swift 6, iOS 18 or macOS 15. CI builds these files for iOS and macOS with extension-only APIs and warnings as errors, and tests the MetricKit mapping on macOS (`tests/swift-template`).
 
 ## Adopt
 
-1. Copy the four `.swift` files into the app, e.g. `App/Telemetry/` (not this README). Change them here, not in the copy.
+1. Copy the five `.swift` files into the app, e.g. `App/Telemetry/` (not this README). Change them here, not in the copy.
 2. Add the packages to `project.yml` and depend on them from every target that compiles the files:
 
    ```yaml
@@ -89,6 +90,55 @@ try await Telemetry.withSpan("sync") { span in
 ```
 
 Logs inside `withSpan` carry its trace and span IDs; spans started inside it are its children. `request.injectTraceContext()` adds `traceparent` without a client span. Never log secrets, tokens, auth headers or personal data.
+
+## Crash reporting
+
+`Telemetry.bootstrap` subscribes to MetricKit (`MetricKit` is a system framework, linked automatically on import), so the host app reports with no further code; extensions do not report. MetricKit delivers diagnostics in the background, usually at the next launch; each becomes one log record, flushed straight away, in scope `metrickit`, timestamped with the end of the payload's time range:
+
+| `event.name` | Severity | Diagnostic |
+| --- | --- | --- |
+| `app.crash` | `FATAL` | Crash |
+| `app.hang` | `ERROR` | Main-thread hang |
+| `app.cpu_exception` | `WARN` | CPU limit exceeded |
+| `app.disk_write_exception` | `WARN` | Disk-write limit exceeded |
+| `app.launch` | `WARN` | Slow launch (iOS 16+) |
+
+Attributes:
+
+| Attribute | Value |
+| --- | --- |
+| `metrickit.diagnostic.type` | `crash`, `hang`, `cpu_exception`, `disk_write_exception` or `app_launch` |
+| `service.version` | The build that produced the diagnostic, `version (build)`; the resource's `service.version` is the reporting build |
+| `os.name`, `os.version`, `os.build_id` | The OS the diagnostic came from |
+| `device.model.identifier`, `host.arch` | e.g. `iPhone17,1`, `arm64e` |
+| `exception.type` | The Objective-C exception name, else Mach exception and signal, e.g. `EXC_BAD_ACCESS (SIGSEGV)` |
+| `exception.message` | The Objective-C exception's format string (never its arguments), else the termination reason, else the exception code |
+| `exception.stacktrace` | The call stack tree, truncated to 32 KiB |
+| `app.crash.id` | Crashes: a hash identifying the diagnostic |
+| `app.hang.duration` | Hangs: seconds |
+| `metrickit.cpu.total_time`, `metrickit.cpu.total_sampled_time`, `metrickit.disk.writes_caused`, `metrickit.launch.duration` | MetricKit's measurement, as text |
+
+Each diagnostic is reported once: reported IDs are kept in `UserDefaults` (`Telemetry.reportedDiagnostics`), so payloads MetricKit delivers again, or returns from `pastDiagnosticPayloads` at launch, are skipped. Nothing identifies the user.
+
+### Symbolicate
+
+Stack traces are unsymbolicated. Each line is a frame, attributed (crashed or hanging) thread first:
+
+```text
+depth binaryName binaryUUID offsetIntoBinaryTextSegment address [(N samples)]
+```
+
+Depth 0 is the innermost frame; a depth at or below the line before starts a sibling branch (hang and resource trees merge samples). To symbolicate an app frame, find the dSYM whose UUID matches `binaryUUID` (Xcode Organizer → the archive → Show in Finder → `dSYMs/`, or App Store Connect → TestFlight → the build → Download dSYM; `dwarfdump --uuid App.dSYM` lists UUIDs) and pass the load address (`address` − `offsetIntoBinaryTextSegment`) and `address`:
+
+```sh
+atos -arch arm64 -o App.dSYM/Contents/Resources/DWARF/App -l 0x100000000 0x100012345
+```
+
+System frames need the matching OS's symbols (Xcode → Window → Devices and Simulators fetches them for connected devices).
+
+### Test
+
+Run the app from Xcode on a device (MetricKit does not deliver in the Simulator), then Debug → Simulate MetricKit Payloads. Records appear in Loki with `{service_namespace="<repo>"} | event_name="app.crash"`.
 
 ## Extensions
 

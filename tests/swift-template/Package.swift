@@ -1,7 +1,7 @@
 // swift-tools-version:6.0
 import PackageDescription
 
-// Builds `templates/swift` as an app would, so CI catches compile errors and warnings.
+// Builds `templates/swift` as an app would, so CI catches compile errors and warnings, and tests it.
 let package = Package(
   name: "SwiftTemplate",
   platforms: [.iOS(.v18), .macOS(.v15)],
@@ -20,6 +20,11 @@ let package = Package(
       ],
       exclude: ["README.md"],
       swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
-    )
+    ),
+    .testTarget(
+      name: "TelemetryTests",
+      dependencies: ["Telemetry"],
+      swiftSettings: [.swiftLanguageMode(.v6), .unsafeFlags(["-warnings-as-errors"])]
+    ),
   ]
 )
