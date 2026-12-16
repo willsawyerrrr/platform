@@ -18,7 +18,7 @@ Reusable workflows load the Environments with the composite action `.github/acti
 Shared Environments:
 
 - Apple Development (`b5zkkwxuutlttwbrv5xhgojye4`): `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`.
-- Shared (`3i642eynjpsx2uctyqlexobgge`): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PAT`, `GITHUB_TOKEN`, `LINEAR_API_KEY`, `VERCEL_TOKEN`, `RECRAFT_API_KEY`, `RESEND_API_KEY`, `DIGITALOCEAN_TOKEN`, `HF_TOKEN`, `TAP_DEPLOY_KEY`, `TF_TOKEN_app_terraform_io` (HCP Terraform), `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` ([Grafana Terraform](terraform.md)), and the Grafana Cloud OTLP gateway variables `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (Basic auth with a Cloud Access Policy token scoped `logs:write`, `traces:write`, `metrics:write`) and `OTEL_EXPORTER_OTLP_PROTOCOL` ([Telemetry](telemetry.md)).
+- Shared (`3i642eynjpsx2uctyqlexobgge`): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PAT`, `GITHUB_TOKEN`, `LINEAR_API_KEY`, `VERCEL_TOKEN`, `RECRAFT_API_KEY`, `RESEND_API_KEY`, `DIGITALOCEAN_TOKEN`, `HF_TOKEN`, `TAP_DEPLOY_KEY`, `TF_TOKEN_app_terraform_io` (HCP Terraform `owners` team token), `GRAFANA_AUTH` and `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` ([Grafana Terraform](terraform.md)), and the Grafana Cloud OTLP gateway variables `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` (Basic auth with a Cloud Access Policy token scoped `logs:write`, `traces:write`, `metrics:write`) and `OTEL_EXPORTER_OTLP_PROTOCOL` ([Telemetry](telemetry.md)).
 
 Per calling repo:
 
