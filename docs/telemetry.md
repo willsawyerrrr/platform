@@ -16,7 +16,7 @@ Every project exports OpenTelemetry logs and traces to Grafana Cloud over OTLP/H
 
 Servers set `cloud.platform` or `host.id` so Application Observability can identify their host; without either its host-attributes quality check fails. Never set either off the platform (local development, CI).
 
-Outgoing calls are client spans carrying `peer.service` (the remote host, or a logical name such as `supabase`): Grafana's service graph generator names a dependency that sends no spans of its own by `peer.service` or `net.peer.name`, and ignores `server.address`, so without it the call is missing from the service map and Application Observability's service-graph-metrics quality check fails.
+Outgoing calls are client spans carrying `peer.service` (the remote host, or a logical name such as `supabase`): Grafana's service graph generator names a dependency that sends no spans of its own by `peer.service` or `net.peer.name`, and ignores `server.address`, so without it the call is missing from the service map and Application Observability's service-graph-metrics quality check fails. Name them `<METHOD> <host>` (or `<METHOD> <route template>`), never the full URL: span metrics key each series by span name, so a path or query string holding dates or IDs makes a series per value. `@vercel/otel`'s fetch instrumentation names spans `fetch <METHOD> <url>` unless the call sets `opentelemetry: { spanName, attributes }` in its `RequestInit`, so set both there (`attributes` carrying `peer.service` and `server.address`).
 
 Log records carry the current trace and span IDs and a mapped severity. Never log secrets, tokens, cookies, auth headers or personal data.
 
