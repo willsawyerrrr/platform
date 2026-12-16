@@ -58,11 +58,14 @@ jobs:
       workspace: platform-grafana
     secrets: inherit
 
-  grafana-service-module:
+  grafana-modules:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [grafana-panels, grafana-service, grafana-app]
     defaults:
       run:
-        working-directory: terraform/modules/grafana-service
+        working-directory: terraform/modules/${{ matrix.module }}
     steps:
       - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v4
@@ -71,11 +74,12 @@ jobs:
           terraform_wrapper: false
       - run: terraform init -backend=false
       - run: terraform validate
+      - run: terraform test
 
   ci-status:
     name: CI Status
     if: always()
-    needs: [lint, test, swift-template, grafana, grafana-service-module]
+    needs: [lint, test, swift-template, grafana, grafana-modules]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled

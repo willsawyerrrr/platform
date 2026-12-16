@@ -6,8 +6,10 @@ Grafana Cloud configuration lives in code, applied with the [`grafana/grafana`](
 
 | Path | Holds |
 | --- | --- |
-| `terraform/grafana` | Stack-wide configuration, workspace `platform-grafana`: the `Services` and `Platform` folders, the `Email` contact point (`will@willsawyerrrr.dev`, the `alert_email` variable), the default notification policy, the Cloud access policy `otlp-write`, and the `nest-pwa` Faro app (ID 741) |
+| `terraform/grafana` | Stack-wide configuration, workspace `platform-grafana`: the `Services` and `Platform` folders, the org home dashboard, the `Email` contact point (`will@willsawyerrrr.dev`, the `alert_email` variable), the default notification policy, the Cloud access policy `otlp-write`, and the `nest-pwa` Faro app (ID 741) |
 | `terraform/modules/grafana-service` | One service's dashboard and alert rules |
+| `terraform/modules/grafana-app` | One app's overview dashboard, covering all its services |
+| `terraform/modules/grafana-panels` | The queries and panels both share, so the two dashboards can't drift; creates no resources |
 | `.github/workflows/terraform-grafana.yml` | Reusable workflow: `fmt` and `validate` always, `plan` on pull requests, `apply` on pushes to `main` |
 
 To adopt a resource that already exists, add an `import` block, apply it, then delete the block.
@@ -18,6 +20,19 @@ From [Telemetry](telemetry.md)'s App Observability span metrics (`traces_spanmet
 
 - A dashboard `<namespace> / <name>` with an environment selector: request rate, error ratio, p50/p95/p99 latency and logs. `kind = "server"` reads server spans; `kind = "native"` reads the app's outbound client spans and adds the MetricKit diagnostics `templates/swift` logs (`event_name` `app.crash`, `app.hang`, …).
 - For `kind = "server"`, two production alert rules: error ratio above `error_ratio_threshold` (default 5%) and p95 latency above `latency_p95_threshold_seconds` (default 1 s), each over `alert_window` (10m) and held for `alert_for` (5m). Span metrics carry no HTTP status, so the error ratio counts server spans with status `ERROR`: 5xx responses and thrown errors, not 4xx. Neither rule evaluates below `alert_min_requests` (20) requests in the window. Alerts route through the notification policy unless `contact_point` is set.
+
+## `grafana-app`
+
+An overview dashboard titled after the app (`title`, e.g. `Nest`), UID `<namespace>`, tagged `<namespace>` and `app-overview`, with the same environment selector. `services` maps each service with a `grafana-service` dashboard to its `kind`; `faro_app` (`{ name, id }`) adds a web frontend's [Frontend Observability](https://grafana.com/docs/grafana-cloud/monitor-applications/frontend-observability/) app.
+
+- **Overview** row: request rate, error ratio and p95 latency summed across `server` services; crash and hang counts (MetricKit `app.crash`, `app.hang`) across `native` services; Faro error and page-load counts; and error-level logs (`detected_level="error"`) across the namespace, plus Faro exceptions.
+- One collapsed row per service with its RED panels (and MetricKit diagnostics for `native`), each linking to the service's dashboard, then one for the Faro app linking to Frontend Observability. The dashboard's links lead to the same places.
+
+Faro sends to Loki as logfmt lines labelled `app_id`, `kind` (`event`, `measurement`, `exception`, `log`) and `deployment_environment`: exceptions are `{app_id="<id>", kind="exception"}` and page loads `{app_id="<id>", kind="event"} | logfmt | event_name="faro.performance.navigation"`.
+
+## Home dashboard
+
+`terraform/grafana` sets the org home dashboard (`grafana_organization_preferences`) to `Home` (UID `home`, `Platform` folder): a dashboard list of everything tagged `app-overview`, so each app's overview appears there once applied. It sets only the home dashboard; the org's theme, timezone and week start stay at their defaults.
 
 ## Adopting it in an app
 
@@ -47,11 +62,28 @@ provider "grafana" {
   url = "https://willsawyerrrrdev.grafana.net"
 }
 
-module "web" {
-  source            = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-service?ref=main"
+locals {
+  services = {
+    "web" = "server"
+  }
+}
+
+module "service" {
+  source   = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-service?ref=main"
+  for_each = local.services
+
   service_namespace = "<repo>"
-  service_name      = "web"
-  kind              = "server"
+  service_name      = each.key
+  kind              = each.value
+  folder_uid        = "services"
+}
+
+module "app" {
+  source = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-app?ref=main"
+
+  service_namespace = "<repo>"
+  title             = "<App>"
+  services          = local.services
   folder_uid        = "services"
 }
 ```

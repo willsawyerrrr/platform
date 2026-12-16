@@ -1,7 +1,7 @@
 locals {
-  alert_requests = "sum(increase(traces_spanmetrics_calls_total{${local.spans}, deployment_environment=\"production\"}[${var.alert_window}]))"
-  alert_errors   = "sum(increase(traces_spanmetrics_calls_total{${local.spans}, deployment_environment=\"production\", status_code=\"STATUS_CODE_ERROR\"}[${var.alert_window}]))"
-  alert_p95      = "histogram_quantile(0.95, sum(rate(traces_spanmetrics_latency{${local.spans}, deployment_environment=\"production\"}[${var.alert_window}])))"
+  alert_requests = "sum(increase(traces_spanmetrics_calls_total{${module.panels.spans}, deployment_environment=\"production\"}[${var.alert_window}]))"
+  alert_errors   = "sum(increase(traces_spanmetrics_calls_total{${module.panels.spans}, deployment_environment=\"production\", status_code=\"STATUS_CODE_ERROR\"}[${var.alert_window}]))"
+  alert_p95      = "histogram_quantile(0.95, sum(rate(traces_spanmetrics_latency{${module.panels.spans}, deployment_environment=\"production\"}[${var.alert_window}])))"
   # Drops the result while traffic is below `alert_min_requests`, so the rule reads as no data.
   enough_traffic = "and on() (${local.alert_requests} >= ${var.alert_min_requests})"
 
