@@ -93,13 +93,23 @@ Logs inside `withSpan` carry its trace and span IDs; spans started inside it are
 
 ### Errors
 
-An error passed to `Log.error`/`Log.fault` or thrown out of `withSpan` is exported as its `exportDescription` only (`exception.message`, the span's status and its `exception` event), never its description, `localizedDescription` or `userInfo`, which can hold record IDs, personal data, URLs with tokens or server messages; `exception.type` is the Swift type name:
+An error passed to `Log.error`/`Log.fault` or thrown out of `withSpan` is exported as its `exportDescription` only (`exception.message`, the span's status and its `exception` event), never its description, `localizedDescription` or `userInfo`, which can hold record IDs, personal data, URLs with tokens or server messages:
 
 | Error | Exported |
 | --- | --- |
 | `CKError` | Code and name; a partial failure's partial errors counted by code, never their item IDs: `CKError 2 partialFailure {CKError 11 unknownItem ×2}` |
 | `SafelyDescribedError` | Its `safeDescription` |
 | Anything else | `<domain> <code>`, e.g. `NSURLErrorDomain -1009` |
+
+`exception.type` is the error's type, also for an error bridged to `NSError`: the Swift type for a known Apple domain (`CKError`, `URLError`, `CocoaError`, `POSIXError`, `HKError`, `CBError`, `CBATTError`), the domain for any other `NSError`, else the Swift type name (e.g. `MyApp.SyncError`). A failed span also sets `error.type`, low-cardinality and never the error's text:
+
+| Error | `error.type` |
+| --- | --- |
+| `CKError` | Type and code name: `CKError.partialFailure` |
+| Other `NSError`, or a known Apple domain | `exception.type` and code: `URLError -1009`, `com.example.sdk 3` |
+| Anything else, including `SafelyDescribedError` | `exception.type` |
+
+`tracedData(for:)` sets `error.type` to the status code (e.g. `503`) on a 5xx response.
 
 To export more for an error type, conform it to `SafelyDescribedError` with text that never holds personal data, identifiers, URLs, tokens or server messages:
 
