@@ -26,7 +26,7 @@ Per calling repo:
 - Secret `OP_SERVICE_ACCOUNT_TOKEN`: the service account's token.
 - Variable `OP_ENVIRONMENT_IDS`: every Environment the repo's workflows need, in precedence order, e.g. `b5zkkwxuutlttwbrv5xhgojye4 3i642eynjpsx2uctyqlexobgge <project-id>`. An iOS app needs Apple Development; a Homebrew formula needs Shared; a signed cask needs both.
 
-Platform's own CI loads Shared only for its `grafana` job, which skips plan and apply until `OP_SERVICE_ACCOUNT_TOKEN` is set.
+Platform's own CI loads Shared only for its `grafana` job, which skips plan and apply until `OP_SERVICE_ACCOUNT_TOKEN` is set. `terraform-grafana.yml` loads it on pushes to `main` and on pull requests that change the Terraform ([Grafana Terraform](terraform.md)).
 
 | Workflow | Variables |
 | --- | --- |
