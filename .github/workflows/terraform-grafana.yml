@@ -128,6 +128,11 @@ jobs:
             404) curl -fsS -o /dev/null -X POST "${auth[@]}" -d "$body" "$api" ;;
             *) echo "::error::HCP Terraform returned $status for workspace $TF_WORKSPACE"; exit 1 ;;
           esac
+      # Grafana Cloud suspends an idle instance and answers 503 while a request wakes it,
+      # for longer than the provider retries.
+      - name: Wake the Grafana instance
+        if: steps.credentials.outputs.ready == 'true'
+        run: curl -fsS -o /dev/null --max-time 30 --retry 60 --retry-delay 10 --retry-max-time 600 https://willsawyerrrrdev.grafana.net/login
       - if: steps.credentials.outputs.ready == 'true'
         run: terraform init
       - name: Plan

@@ -101,6 +101,8 @@ grafana:
 
 A pull request plans only when it changes the root (`working-directory`), a local module the root calls, or `.github/workflows/terraform-grafana.yml`; otherwise the job skips loading credentials and planning, leaves a notice, and stays green. Modules sourced from git (`ref=main`) can't change in the app's pull request: a platform pull request changing a shared module is checked by its `grafana-modules` job, and each app's next push to `main` applies it.
 
+Grafana Cloud suspends an idle instance and answers `503` while a request wakes it, so the workflow waits up to ten minutes for the instance before running Terraform.
+
 The repo's `OP_ENVIRONMENT_IDS` must include Shared. The workflow creates the workspace in local execution mode if it is missing (`terraform init` alone creates it in remote mode).
 
 ## Credentials
