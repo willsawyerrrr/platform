@@ -48,13 +48,23 @@ variable "error_ratio_threshold" {
 }
 
 variable "latency_p95_threshold_seconds" {
-  description = "p95 server span duration, in seconds, that fires the latency alert."
+  description = "p95 server span duration, in seconds, that fires the latency alert for an operation without an entry in `latency_operations`."
   type        = number
   default     = 1
 }
 
+variable "latency_operations" {
+  description = "Latency alert settings for operations whose normal speed or traffic doesn't suit the defaults, keyed by server span name. `window` and `min_requests` default to `alert_window` and `alert_min_requests`."
+  type = map(object({
+    p95_threshold_seconds = number
+    window                = optional(string)
+    min_requests          = optional(number)
+  }))
+  default = {}
+}
+
 variable "alert_min_requests" {
-  description = "Requests in the alert window below which neither alert evaluates, so a handful of slow or failed requests on an idle service stays quiet."
+  description = "Requests in the alert window below which an alert doesn't evaluate (counted per operation for latency), so a handful of slow or failed requests on an idle service stays quiet."
   type        = number
   default     = 20
 }
