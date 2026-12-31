@@ -29,9 +29,10 @@ output "latency_quantiles" {
 }
 
 output "dashboard_panels" {
-  description = "Panels of a service dashboard, without IDs: RED and logs, plus diagnostics for `native`."
+  description = "Panels of a service dashboard, without IDs: RED and logs, plus p95 latency by operation for `server` or diagnostics for `native`."
   value = concat(
     [local.rate_panel, local.error_panel, local.latency_panel, local.logs_panel],
+    [for p in [local.operation_latency_panel] : p if !local.native],
     [for p in [local.diagnostics_panel, local.diagnostics_logs_panel] : p if local.native],
   )
 }

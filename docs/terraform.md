@@ -18,8 +18,16 @@ To adopt a resource that already exists, add an `import` block, apply it, then d
 
 From [Telemetry](telemetry.md)'s App Observability span metrics (`traces_spanmetrics_calls_total`, `traces_spanmetrics_latency`, labelled `service_namespace` and `service`) and Loki logs:
 
-- A dashboard `<namespace> / <name>` with an environment selector: request rate, error ratio, p50/p95/p99 latency and logs. `kind = "server"` reads server spans; `kind = "native"` reads the app's outbound client spans and adds the MetricKit diagnostics `templates/swift` logs (`event_name` `app.crash`, `app.hang`, …).
-- For `kind = "server"`, two production alert rules: error ratio above `error_ratio_threshold` (default 5%) and p95 latency above `latency_p95_threshold_seconds` (default 1 s), each over `alert_window` (10m) and held for `alert_for` (5m). Span metrics carry no HTTP status, so the error ratio counts server spans with status `ERROR`: 5xx responses and thrown errors, not 4xx. Neither rule evaluates below `alert_min_requests` (20) requests in the window. Alerts route through the notification policy unless `contact_point` is set.
+- A dashboard `<namespace> / <name>` with an environment selector: request rate, error ratio, p50/p95/p99 latency and logs. `kind = "server"` reads server spans and adds p95 latency by operation (span name); `kind = "native"` reads the app's outbound client spans and adds the MetricKit diagnostics `templates/swift` logs (`event_name` `app.crash`, `app.hang`, …).
+- For `kind = "server"`, production alert rules on the error ratio and on p95 latency, each over `alert_window` (10m) and held for `alert_for` (5m). Alerts route through the notification policy unless `contact_point` is set.
+  - **Error ratio**, across the service: above `error_ratio_threshold` (default 5%), evaluated from `alert_min_requests` (20) requests in the window. Span metrics carry no HTTP status, so it counts server spans with status `ERROR`: 5xx responses and thrown errors, not 4xx.
+  - **p95 latency**, per operation: above `latency_p95_threshold_seconds` (default 1 s), evaluated for each span name with at least `alert_min_requests` requests in the window. The alert names the operation. An operation that is normally slower, or called too rarely to reach the minimum, gets its own rule through `latency_operations`:
+
+    ```hcl
+    latency_operations = {
+      "nightly-sync" = { p95_threshold_seconds = 30, window = "24h", min_requests = 10 }
+    }
+    ```
 
 ## `grafana-app`
 

@@ -51,6 +51,19 @@ locals {
       legendFormat = name
     }]
   }
+  operation_latency_panel = {
+    type        = "timeseries"
+    title       = "p95 latency by operation"
+    datasource  = local.prometheus
+    gridPos     = { x = 0, y = 20, w = 24, h = 8 }
+    fieldConfig = { defaults = { unit = "s" }, overrides = [] }
+    targets = [{
+      refId        = "A"
+      datasource   = local.prometheus
+      expr         = "histogram_quantile(0.95, sum by (span_name) (rate(${local.latency}[$__rate_interval])))"
+      legendFormat = "{{span_name}}"
+    }]
+  }
   logs_panel = {
     type       = "logs"
     title      = "Logs"

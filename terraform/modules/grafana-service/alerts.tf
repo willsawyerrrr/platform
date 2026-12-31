@@ -1,22 +1,49 @@
 locals {
-  alert_requests = "sum(increase(traces_spanmetrics_calls_total{${module.panels.spans}, deployment_environment=\"production\"}[${var.alert_window}]))"
-  alert_errors   = "sum(increase(traces_spanmetrics_calls_total{${module.panels.spans}, deployment_environment=\"production\", status_code=\"STATUS_CODE_ERROR\"}[${var.alert_window}]))"
-  alert_p95      = "histogram_quantile(0.95, sum(rate(traces_spanmetrics_latency{${module.panels.spans}, deployment_environment=\"production\"}[${var.alert_window}])))"
-  # Drops the result while traffic is below `alert_min_requests`, so the rule reads as no data.
-  enough_traffic = "and on() (${local.alert_requests} >= ${var.alert_min_requests})"
+  alert_spans    = "${module.panels.spans}, deployment_environment=\"production\""
+  alert_requests = "sum(increase(traces_spanmetrics_calls_total{${local.alert_spans}}[${var.alert_window}]))"
+  alert_errors   = "sum(increase(traces_spanmetrics_calls_total{${local.alert_spans}, status_code=\"STATUS_CODE_ERROR\"}[${var.alert_window}]))"
 
-  alerts = {
+  error_alert = {
     "High error ratio" = {
-      expr      = "${local.alert_errors} / ${local.alert_requests} ${local.enough_traffic}"
+      # Drops the result while traffic is below `alert_min_requests`, so the rule reads as no data.
+      expr      = "${local.alert_errors} / ${local.alert_requests} and on() (${local.alert_requests} >= ${var.alert_min_requests})"
       threshold = var.error_ratio_threshold
       summary   = "${var.service_namespace}/${var.service_name}: {{ humanizePercentage $values.A.Value }} of production requests failed over the last ${var.alert_window}."
     }
-    "High p95 latency" = {
-      expr      = "${local.alert_p95} ${local.enough_traffic}"
-      threshold = var.latency_p95_threshold_seconds
-      summary   = "${var.service_namespace}/${var.service_name}: production p95 latency is {{ humanizeDuration $values.A.Value }} over the last ${var.alert_window}."
+  }
+
+  # One rule for every operation without its own entry in `latency_operations`, and one per entry.
+  latency_rules = merge(
+    {
+      "High p95 latency" = {
+        spans        = join(", ", concat([local.alert_spans], [for o in keys(var.latency_operations) : "span_name!=${jsonencode(o)}"]))
+        threshold    = var.latency_p95_threshold_seconds
+        window       = var.alert_window
+        min_requests = var.alert_min_requests
+      }
+    },
+    {
+      for o, c in var.latency_operations : "High p95 latency: ${o}" => {
+        spans        = "${local.alert_spans}, span_name=${jsonencode(o)}"
+        threshold    = c.p95_threshold_seconds
+        window       = coalesce(c.window, var.alert_window)
+        min_requests = coalesce(c.min_requests, var.alert_min_requests)
+      }
+    },
+  )
+
+  latency_alerts = {
+    for name, r in local.latency_rules : name => {
+      expr = join(" ", [
+        "histogram_quantile(0.95, sum by (span_name) (rate(traces_spanmetrics_latency{${r.spans}}[${r.window}])))",
+        "and on (span_name) (sum by (span_name) (increase(traces_spanmetrics_calls_total{${r.spans}}[${r.window}])) >= ${r.min_requests})",
+      ])
+      threshold = r.threshold
+      summary   = "${var.service_namespace}/${var.service_name}: production p95 latency of {{ $labels.span_name }} is {{ humanizeDuration $values.A.Value }} over the last ${r.window}."
     }
   }
+
+  alerts = merge(local.error_alert, local.latency_alerts)
 }
 
 resource "grafana_rule_group" "this" {
